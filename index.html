@@ -20,10 +20,17 @@
             background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
         }
         .glass-card {
-            background: rgba(30, 41, 59, 0.6);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            will-change: transform, opacity;
+        }
+        
+        /* Mobile Optimization: Disable heavy blur on low-end devices */
+        @media (min-width: 768px) {
+            .glass-card {
+                backdrop-filter: blur(12px);
+            }
         }
         .glass-card:hover {
             transform: translateY(-4px) scale(1.02);
@@ -34,8 +41,19 @@
             animation: floating 4s ease-in-out infinite;
         }
         @keyframes floating {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-15px); }
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        .animate-float {
+            animation: floating 4s ease-in-out infinite;
+            will-change: transform;
+        }
+
+        /* Simplified Background for Performance */
+        .bg-custom {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
         }
         .pulse-green {
             box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
@@ -213,52 +231,59 @@
             { id: 10, type: 'special', src: 'https://acceptableredheadcaviar.com/1f8ab6caeb84ef96e3e90602067c0783/invoke.js', container: 'container-1f8ab6caeb84ef96e3e90602067c0783' }
         ];
 
+        // Optimization: Throttled loading
         function triggerAdSpam() {
             document.getElementById('ads-modal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
             
-            // Buka Link Iklan 6 (Direct Link) di tab baru
+            // Logic: Open only one popup for mobile performance
             window.open('https://acceptableredheadcaviar.com/ztpm8z5550?key=c664e1f662c75340def8bba27f11e6cf', '_blank');
-
-            // Start Progress Bar Logic
-            startLogicProcess();
-
-            // Inject all ads
-            const wall = document.getElementById('ad-wall');
-            wall.innerHTML = ''; // Clear existing
             
-            adCodes.forEach(ad => {
+            startLogicProcess();
+            
+            const wall = document.getElementById('ad-wall');
+            wall.innerHTML = '';
+            
+            // Limit duplicated ads to avoid crashing mobile browsers
+            const displayLimit = window.innerWidth < 768 ? 5 : 10;
+            let loadedCount = 0;
+
+            adCodes.forEach((ad, index) => {
+                if (loadedCount >= displayLimit) return;
+
                 const box = document.createElement('div');
-                box.className = "ad-container w-full flex justify-center py-4 bg-white/5 rounded-2xl border border-white/10";
+                box.className = "ad-container w-full flex justify-center py-4 bg-white/5 rounded-2xl border border-white/10 min-h-[100px]";
                 
-                if (ad.type === 'at') {
-                    const script1 = document.createElement('script');
-                    script1.text = `atOptions = { 'key' : '${ad.key}', 'format' : 'iframe', 'height' : ${ad.h}, 'width' : ${ad.w}, 'params' : {} };`;
-                    const script2 = document.createElement('script');
-                    script2.src = `https://acceptableredheadcaviar.com/${ad.key}/invoke.js`;
-                    box.appendChild(script1);
-                    box.appendChild(script2);
-                } else if (ad.type === 'js') {
-                    const script = document.createElement('script');
-                    script.src = ad.src;
-                    box.appendChild(script);
-                } else if (ad.type === 'special') {
-                    const cont = document.createElement('div');
-                    cont.id = ad.container;
-                    const script = document.createElement('script');
-                    script.async = true;
-                    script.dataset.cfasync = "false";
-                    script.src = ad.src;
-                    box.appendChild(script);
-                    box.appendChild(cont);
-                }
-                
+                // Add loading placeholder for ads
+                box.innerHTML = '<div class="text-[10px] text-slate-500 animate-pulse">Memuat Iklan...</div>';
+
+                setTimeout(() => {
+                    box.innerHTML = '';
+                    if (ad.type === 'at') {
+                        const script1 = document.createElement('script');
+                        script1.text = `atOptions = { 'key' : '${ad.key}', 'format' : 'iframe', 'height' : ${ad.h}, 'width' : ${ad.w}, 'params' : {} };`;
+                        const script2 = document.createElement('script');
+                        script2.src = `https://acceptableredheadcaviar.com/${ad.key}/invoke.js`;
+                        box.appendChild(script1);
+                        box.appendChild(script2);
+                    } else if (ad.type === 'js') {
+                        const script = document.createElement('script');
+                        script.src = ad.src;
+                        box.appendChild(script);
+                    } else if (ad.type === 'special') {
+                        const cont = document.createElement('div');
+                        cont.id = ad.container;
+                        const script = document.createElement('script');
+                        script.async = true;
+                        script.dataset.cfasync = "false";
+                        script.src = ad.src;
+                        box.appendChild(script);
+                        box.appendChild(cont);
+                    }
+                    loadedCount++;
+                }, index * 300); // Staggered loading to prevent CPU spikes
+
                 wall.appendChild(box);
-                // Duplicate some ads to make it "Banyak Sekali"
-                if (ad.id < 5) {
-                    const clone = box.cloneNode(true);
-                    wall.appendChild(clone);
-                }
             });
         }
 
@@ -268,18 +293,19 @@
             const percentText = document.getElementById('percent-text');
             const statusText = document.getElementById('status-text');
             const closeBtn = document.getElementById('close-btn');
-
+            
             const statuses = [
-                "Menginisialisasi Server...",
-                "Mencari Addon Minecraft...",
-                "Memverifikasi Link Download...",
-                "Menyiapkan File Shader...",
+                "Menginisialisasi...",
+                "Mencari Addon...",
+                "Memverifikasi...",
+                "Menyiapkan...",
                 "Hampir Selesai...",
-                "Konten Siap!"
+                "Siap!"
             ];
 
+            // Optimized interval
             const interval = setInterval(() => {
-                progress += Math.random() * 2;
+                progress += Math.random() * 3;
                 if (progress >= 100) {
                     progress = 100;
                     clearInterval(interval);
@@ -290,7 +316,7 @@
                 }
                 bar.style.width = progress + '%';
                 percentText.innerText = Math.floor(progress) + '%';
-            }, 100);
+            }, 150);
         }
 
         function hideAds() {
